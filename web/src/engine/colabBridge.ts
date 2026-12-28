@@ -16,7 +16,7 @@ import { SUBTITLE_BACKEND_BUNDLE_B64 } from '../subtitleStudio/embeddedBackendBu
 export type RenderEngineMode = 'auto' | 'colab' | 'local';
 
 export const COLAB_GITHUB_NOTEBOOK_URL =
-  'https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sync-studio/blob/main/colab/MixImage_Studio_Colab_GPU.ipynb';
+  'https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sub/blob/main/web/colab/MixImage_Studio_Colab_GPU.ipynb';
 
 export const COLAB_SERVER_VERSION = '2026.12.28-stream60';
 

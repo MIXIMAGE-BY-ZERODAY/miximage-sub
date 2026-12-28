@@ -20,6 +20,7 @@ import {
   Zap,
 } from 'lucide-react';
 import {
+  COLAB_GITHUB_NOTEBOOK_URL,
   RenderEngineMode,
   generateColabNotebookJson,
   getColabCell1LauncherPython,
@@ -263,18 +264,6 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
       setColabLaunchNotice(
         'ดาวน์โหลดไฟล์ MixImage_Studio_Colab_GPU.ipynb ให้แล้ว! ในหน้า Colab ไปที่เมนู File → Upload notebook เพื่อเปิดรันได้เลย'
       );
-    }
-  };
-
-  const handleCopyColabCodeOnly = async () => {
-    const code = getColabCell1LauncherPython();
-    try {
-      await navigator.clipboard.writeText(code);
-      setColabLaunchNotice(
-        'คัดลอกโค้ด Python เซลล์เดียว (รวม VDO + ซับ AI) ลงคลิปบอร์ดแล้ว! นำไปวาง (Ctrl+V) ทับในเซลล์ Colab แล้วกด ▶ Run ได้ทันที'
-      );
-    } catch {
-      handleDownloadUnifiedColabNotebook();
     }
   };
 
@@ -762,19 +751,20 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
                   )}
 
                 <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleOneClickColabWithCodeCopy()}
+                  <a
+                    href={COLAB_GITHUB_NOTEBOOK_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl metal-btn-active text-[11px] font-bold"
                   >
                     <ExternalLink className="w-3 h-3" />
-                    <span>เปิด Colab GPU (คัดลอกโค้ด 1 คลิก)</span>
-                  </button>
+                    <span>เปิด Google Colab GPU (1 คลิก)</span>
+                  </a>
                   <button
                     type="button"
-                    onClick={() => void handleCopyColabCodeOnly()}
+                    onClick={() => void handleOneClickColabWithCodeCopy()}
                     className="inline-flex items-center gap-1 px-2 py-1.5 rounded-xl metal-btn-3d text-[11px] font-semibold"
-                    title="คัดลอกโค้ดเซิร์ฟเวอร์ (VDO + ซับ AI) ไปวางในเซลล์ Colab ที่เปิดอยู่"
+                    title="คัดลอกโค้ด Python เซลล์เดียวและเปิดหน้า Colab เปล่า"
                   >
                     <Copy className="w-3 h-3" />
                     <span>คัดลอกโค้ด</span>

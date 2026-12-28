@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { DspAnalysisResult, analyzeAudioSamples, sampleDspAtTime } from '../engine/dsp';
 import {
+  COLAB_GITHUB_NOTEBOOK_URL,
   ColabHealthStatus,
   ColabUnavailableError,
   RenderEngineMode,
@@ -1246,28 +1247,15 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
                   )}
 
                   <div className="flex flex-wrap items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(getColabCell1LauncherPython());
-                          setFallbackNotice(
-                            'คัดลอกโค้ดเซิร์ฟเวอร์ (รวม VDO + ซับ AI) ให้แล้ว! ในแท็บ Colab ที่เปิดขึ้น กด Ctrl+V วางลงในเซลล์แล้วกด ▶ Run ได้เลย'
-                          );
-                        } catch {
-                          handleDownloadColabNotebook();
-                        }
-                        window.open(
-                          'https://colab.research.google.com/#create=true',
-                          '_blank',
-                          'noopener,noreferrer'
-                        );
-                      }}
+                    <a
+                      href={COLAB_GITHUB_NOTEBOOK_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl metal-btn-active text-[11px] font-bold transition-all"
                     >
                       <ExternalLink className="w-3 h-3" aria-hidden="true" />
-                      <span>เปิด Colab GPU (คัดลอกโค้ด 1 คลิก)</span>
-                    </button>
+                      <span>เปิด Google Colab GPU (1 คลิก)</span>
+                    </a>
                     <button
                       type="button"
                       onClick={async () => {
