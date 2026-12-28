@@ -11,6 +11,7 @@ import {
   HardDrive,
   Play,
   Plus,
+  Power,
   RefreshCw,
   Sparkles,
   Subtitles,
@@ -28,10 +29,12 @@ import {
   getSavedRenderEngineMode,
   saveColabUrl,
   saveRenderEngineMode,
+  shutdownColabRuntime,
 } from '../engine/colabBridge';
 import {
   SUPPORTED_AUDIO_EXTENSIONS,
   SUPPORTED_VIDEO_EXTENSIONS,
+  VideoAudioMode,
   formatTime,
 } from '../engine/presets';
 import {
@@ -56,7 +59,7 @@ import {
 } from '../subtitleStudio/apiClient';
 import {
   downloadTextAsFile,
-  sanitizeMediaStem,
+  resolveActiveSubtitleMediaInfo,
   serializeStudioCuesToSrt,
   serializeStudioCuesToVtt,
   validateStudioCues,
@@ -76,6 +79,7 @@ export interface SubtitleStudioRailProps {
   // Linked media & timeline state from Page 1
   audioName: string;
   videoName: string | null;
+  videoAudioMode?: VideoAudioMode;
   handedOffVideoName: string | null;
   isDemoAudio: boolean;
   sourceAudioFile: File | null;
@@ -111,6 +115,7 @@ type SubPanelTab = 'ai_sync' | 'cue_editor' | 'burnin_style';
 export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
   audioName,
   videoName,
+  videoAudioMode = 'mute',
   handedOffVideoName,
   isDemoAudio,
   sourceAudioFile,
@@ -291,13 +296,19 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
     [cleanedLyrics]
   );
 
-  const activeMediaStem = useMemo(() => {
-    if (directMediaFile) return sanitizeMediaStem(directMediaFile.name);
-    if (handedOffVideoName) return sanitizeMediaStem(handedOffVideoName);
-    if (videoName) return sanitizeMediaStem(videoName);
-    if (!isDemoAudio && audioName) return sanitizeMediaStem(audioName);
-    return 'miximage_mv_subtitle';
-  }, [directMediaFile, handedOffVideoName, videoName, isDemoAudio, audioName]);
+  const activeMediaInfo = useMemo(
+    () =>
+      resolveActiveSubtitleMediaInfo({
+        directMediaName: directMediaFile?.name ?? null,
+        handedOffVideoName,
+        videoName,
+        videoAudioMode,
+        audioName,
+        isDemoAudio,
+      }),
+    [directMediaFile, handedOffVideoName, videoName, videoAudioMode, audioName, isDemoAudio]
+  );
+  const activeMediaStem = activeMediaInfo.stem;
 
   const songPlayheadSec = startTime + currentTime;
   const cueIssues = useMemo(() => validateStudioCues(primarySubCues), [primarySubCues]);
@@ -396,7 +407,7 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
   };
 
   const handleRunAiSubtitleSync = async () => {
-    if (!directMediaFile && !audioSamples) {
+    if (!directMediaFile && !sourceAudioFile && !audioSamples) {
       setAiError(
         'ยังไม่มีไฟล์เสียงหรือวิดีโอ — กรุณาเลือกไฟล์เพลง/VDO จากหน้า 1 หรือกดอัปโหลดไฟล์ด้านบน'
       );
@@ -417,12 +428,12 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
         directMediaFile,
         sourceAudioFile,
         isUntrimmedFullSong,
-        audioSamples: audioSamples!,
+        audioSamples,
         audioBuffer,
         audioSampleRate,
         startTimeSec: startTime,
         durationSec: effectiveDuration,
-        sourceName: handedOffVideoName || videoName || audioName,
+        sourceName: activeMediaInfo.sourceName,
       });
 
       const result = await runRemoteSubtitleJob({
@@ -523,15 +534,9 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
         <div className="min-w-0 flex-1">
           <div
             className="text-[11px] font-bold text-engraved truncate"
-            title={handedOffVideoName || directMediaFile?.name || videoName || audioName}
+            title={activeMediaInfo.badgeText}
           >
-            {handedOffVideoName
-              ? `🎬 รับไฟล์ VDO จากหน้า 1: ${handedOffVideoName}`
-              : directMediaFile
-                ? `📁 ไฟล์ในหน้า 2: ${directMediaFile.name}`
-                : videoName
-                  ? `🎬 เชื่อม VDO จากหน้า 1: ${videoName}`
-                  : `🎵 เชื่อมเสียงจากหน้า 1: ${audioName}`}
+            {activeMediaInfo.badgeText}
           </div>
           <div
             className="text-[10.5px] text-engraved-sub font-mono truncate"
@@ -712,14 +717,43 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
                     />
                     <span>ทดสอบ</span>
                   </button>
+                  {colabCheck?.online && (
+                    <button
+                      type="button"
+                      title="สั่งปิดและคืนโควตา Google Colab GPU ทันที"
+                      onClick={async () => {
+                        await shutdownColabRuntime(colabUrl);
+                        setColabCheck(null);
+                        setColabLaunchNotice(
+                          'ส่งคำสั่งปิดเครื่องและคืนโควตา Colab GPU เรียบร้อยแล้ว'
+                        );
+                      }}
+                      className="px-2 py-1.5 rounded-xl metal-btn-3d text-[11px] font-bold text-rose-900 shrink-0 inline-flex items-center gap-1"
+                    >
+                      <Power className="w-3 h-3" />
+                      <span>ปิด Colab</span>
+                    </button>
+                  )}
                 </div>
 
                 {colabCheck?.online && colabCheck.subtitleReady && (
-                  <p className="text-[10.5px] text-emerald-950 font-semibold">
-                    ✅ เชื่อมต่อ Colab สำเร็จ: {colabCheck.health?.gpu_name || 'CUDA GPU'}
-                    {colabCheck.health?.vram_gb ? ` (${colabCheck.health.vram_gb} GB VRAM)` : ''} ·
-                    พร้อมแยกเสียง Demucs + ซิงค์ซับ AI
-                  </p>
+                  <>
+                    <p className="text-[10.5px] text-emerald-950 font-semibold">
+                      ✅ เชื่อมต่อ Colab สำเร็จ: {colabCheck.health?.gpu_name || 'CUDA GPU'}
+                      {colabCheck.health?.vram_gb ? ` (${colabCheck.health.vram_gb} GB VRAM)` : ''}{' '}
+                      · พร้อมแยกเสียง Demucs + ซิงค์ซับ AI
+                    </p>
+                    {colabCheck.health?.runtime === 'colab' &&
+                      colabCheck.health?.version !== '1.3.0' && (
+                        <div className="rounded-xl bg-amber-200/85 border border-amber-700/50 p-2 text-[10.5px] text-amber-950 font-semibold leading-snug">
+                          ⚠️ แท็บ Colab ที่เปิดอยู่ยังเป็น<strong>เวอร์ชันเก่า</strong>{' '}
+                          (ยังไม่มีแพตช์ CUDA 12 libcublas สำหรับ Faster-Whisper) — กรุณา
+                          <strong>ปิดแท็บ Colab เก่า</strong> แล้วกดปุ่ม{' '}
+                          <strong>&ldquo;เปิด Google Colab GPU (1 คลิก)&rdquo;</strong>{' '}
+                          ด้านล่างเพื่อรันตัวใหม่ล่าสุดครับ
+                        </div>
+                      )}
+                  </>
                 )}
 
                 {colabCheck && !colabCheck.subtitleReady && (

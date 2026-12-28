@@ -169,7 +169,7 @@ export function buildAudioPayloadForSubtitleSync(params: {
   directMediaFile: File | null;
   sourceAudioFile: File | null;
   isUntrimmedFullSong: boolean;
-  audioSamples: Float32Array;
+  audioSamples: Float32Array | null;
   audioBuffer: AudioBuffer | null;
   audioSampleRate: number;
   startTimeSec: number;
@@ -203,10 +203,19 @@ export function buildAudioPayloadForSubtitleSync(params: {
     return { file: sourceAudioFile, trimOffsetSec: 0 };
   }
 
+  // Fallback if browser could not decode container into WebAudio buffer (e.g. .mkv/.flac)
+  if (!audioBuffer && (!audioSamples || audioSamples.length === 0)) {
+    const rawCandidate = directMediaFile || sourceAudioFile;
+    if (rawCandidate) {
+      return { file: rawCandidate, trimOffsetSec: 0 };
+    }
+    throw new Error('ไม่พบข้อมูลคลื่นเสียงสำหรับส่งไปซิงค์ซับไตเติล กรุณาเลือกไฟล์เสียงหรือวิดีโอใหม่');
+  }
+
   // 3. Slice decoded buffer (preserving 2-channel stereo for Demucs whenever under 84 MB)
   const effectiveStart = directMediaFile ? 0 : Math.max(0, startTimeSec);
   const srcSr = audioBuffer ? audioBuffer.sampleRate : audioSampleRate;
-  const srcLen = audioBuffer ? audioBuffer.length : audioSamples.length;
+  const srcLen = audioBuffer ? audioBuffer.length : (audioSamples?.length ?? 0);
   const startIdx = Math.max(0, Math.min(srcLen - 1, Math.round(effectiveStart * srcSr)));
   const rawFrameCount = Math.max(
     1,
@@ -255,7 +264,7 @@ export function buildAudioPayloadForSubtitleSync(params: {
   } else {
     for (let i = 0; i < outFrames; i += 1) {
       const idx = startIdx + i * step;
-      channelSlices[0][i] = audioSamples[idx] ?? 0;
+      channelSlices[0][i] = audioSamples?.[idx] ?? 0;
     }
   }
 
@@ -277,11 +286,13 @@ export interface SubmitSubtitleJobParams {
   language: LanguageKey;
   useVocalSeparation: boolean;
   breathingGapMs: number;
+  device?: 'auto' | 'cuda' | 'cpu';
   onProgress: (progress: number, messageTh: string) => void;
 }
 
-export async function runRemoteSubtitleJob(
-  params: SubmitSubtitleJobParams
+async function submitAndPollSingleSubtitleJob(
+  params: SubmitSubtitleJobParams,
+  deviceOverride: 'auto' | 'cuda' | 'cpu'
 ): Promise<PipelineJobResult> {
   const endpoint = normalizeEndpointUrl(params.baseUrl);
   if (!endpoint) {
@@ -298,6 +309,7 @@ export async function runRemoteSubtitleJob(
   form.append('use_vocal_separation', params.useVocalSeparation ? 'true' : 'false');
   form.append('breathing_gap_ms', String(params.breathingGapMs));
   form.append('max_chars_per_line', '0');
+  form.append('device', deviceOverride);
 
   const sizeMb = (params.mediaFile.size / (1024 * 1024)).toFixed(1);
   params.onProgress(0.03, `กำลังส่งไฟล์เสียง (${sizeMb} MB) ไปยังเซิร์ฟเวอร์ AI ซิงค์ซับ...`);
@@ -369,5 +381,27 @@ export async function runRemoteSubtitleJob(
     if (statusData.status === 'failed') {
       throw new Error(statusData.error_th || statusData.message_th || 'การสร้างซับไตเติลล้มเหลว');
     }
+  }
+}
+
+export async function runRemoteSubtitleJob(
+  params: SubmitSubtitleJobParams
+): Promise<PipelineJobResult> {
+  const requestedDevice = params.device ?? 'auto';
+  try {
+    return await submitAndPollSingleSubtitleJob(params, requestedDevice);
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const isLegacyCudaLibMissing =
+      requestedDevice !== 'cpu' &&
+      /(libcublas|libcudnn|libcudart|cannot be loaded|is not found)/i.test(msg);
+    if (isLegacyCudaLibMissing) {
+      params.onProgress(
+        0.08,
+        'เซิร์ฟเวอร์ขาดไลบรารี CUDA 12 — กำลังสลับเป็นโหมด CPU สำรองอัตโนมัติ...'
+      );
+      return submitAndPollSingleSubtitleJob(params, 'cpu');
+    }
+    throw err;
   }
 }

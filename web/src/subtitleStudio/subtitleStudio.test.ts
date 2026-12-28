@@ -7,11 +7,16 @@ import {
   normalizeEndpointUrl,
 } from './apiClient';
 import {
+  resolveActiveSubtitleMediaInfo,
   sanitizeMediaStem,
   serializeStudioCuesToSrt,
   serializeStudioCuesToVtt,
 } from './subtitleSerializer';
-import { getColabCell1LauncherPython, normalizeColabUrl } from '../engine/colabBridge';
+import {
+  generateColabServerPython,
+  getColabCell1LauncherPython,
+  normalizeColabUrl,
+} from '../engine/colabBridge';
 
 test('normalizeEndpointUrl and normalizeColabUrl extract trycloudflare URLs from noisy console pastes', () => {
   const noisy = '  👉 คัดลอกลิงก์: https://nhs-audit-films-improving.trycloudflare.com/  \n';
@@ -100,10 +105,71 @@ test('serializeStudioCuesToSrt and VTT shift timestamps accurately when Trim Sta
   assert.ok(vtt.includes('00:00:01.250 --> 00:00:04.000'));
 });
 
-test('getColabCell1LauncherPython contains pure Python with dual /health and /api/health readiness checks', () => {
+test('getColabCell1LauncherPython contains pure Python with dual /health and /api/health readiness checks and CUDA 12 libs', () => {
   const py = getColabCell1LauncherPython();
   assert.ok(!py.includes('\n!pip '), 'Cell 1 launcher must not rely on IPython !pip shell magic');
   assert.ok(py.includes('/health'));
   assert.ok(py.includes('/api/health'));
   assert.ok(py.includes('trycloudflare.com'));
+  assert.ok(py.includes('nvidia-cublas-cu12'));
+  assert.ok(py.includes('nvidia-cudnn-cu12'));
+  assert.ok(py.includes('ldconfig'));
+
+  const serverPy = generateColabServerPython();
+  assert.ok(serverPy.includes('fontsdir=/usr/local/share/fonts/miximage'));
+});
+
+test('resolveActiveSubtitleMediaInfo prioritizes separate song audio over muted background loop video', () => {
+  // Exact user MV workflow: muted visual loop video + separate Thai song audio
+  const mutedLoopWithSong = resolveActiveSubtitleMediaInfo({
+    directMediaName: null,
+    handedOffVideoName: null,
+    videoName: 'reverseloop_1798113485321.mp4',
+    videoAudioMode: 'mute',
+    audioName: 'ทำไมยัง Unlove.wav',
+    isDemoAudio: false,
+  });
+  assert.equal(mutedLoopWithSong.stem, 'ทำไมยัง Unlove');
+  assert.equal(mutedLoopWithSong.sourceName, 'ทำไมยัง Unlove.wav');
+  assert.ok(mutedLoopWithSong.badgeText.includes('ทำไมยัง Unlove.wav'));
+  assert.ok(mutedLoopWithSong.badgeText.includes('reverseloop_1798113485321.mp4'));
+
+  // Extracted video audio mode prioritizes videoName
+  const extractedVideoAudio = resolveActiveSubtitleMediaInfo({
+    directMediaName: null,
+    handedOffVideoName: null,
+    videoName: 'MV_ต้นฉบับ.mp4',
+    videoAudioMode: 'extract',
+    audioName: 'MV_ต้นฉบับ.mp4 (เสียงจากวิดีโอ)',
+    isDemoAudio: false,
+  });
+  assert.equal(extractedVideoAudio.stem, 'MV_ต้นฉบับ');
+
+  // Direct upload on Page 2 overrides Page 1 media
+  const directOverride = resolveActiveSubtitleMediaInfo({
+    directMediaName: 'เพลงใหม่หน้า2.mp3',
+    handedOffVideoName: 'rendered.mp4',
+    videoName: 'reverseloop.mp4',
+    videoAudioMode: 'extract',
+    audioName: 'old.wav',
+    isDemoAudio: false,
+  });
+  assert.equal(directOverride.stem, 'เพลงใหม่หน้า2');
+});
+
+test('buildAudioPayloadForSubtitleSync handles null audioSamples gracefully when raw file is present', () => {
+  const flacFile = new File([new Uint8Array(256)], 'เพลงมาสเตอร์.flac', { type: 'audio/flac' });
+  const payload = buildAudioPayloadForSubtitleSync({
+    directMediaFile: flacFile,
+    sourceAudioFile: null,
+    isUntrimmedFullSong: false,
+    audioSamples: null,
+    audioBuffer: null,
+    audioSampleRate: 44100,
+    startTimeSec: 0,
+    durationSec: 180,
+    sourceName: 'เพลงมาสเตอร์.flac',
+  });
+  assert.equal(payload.file, flacFile);
+  assert.equal(payload.trimOffsetSec, 0);
 });

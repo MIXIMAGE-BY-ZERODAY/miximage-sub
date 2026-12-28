@@ -22,7 +22,12 @@ from fastapi.testclient import TestClient
 from src.api_server import create_api_app
 from src.config import AppConfig
 from src.models import RawSegment, WordTiming
-from src.transcriber import load_16k_mono_wav_array
+from src.transcriber import (
+    align_lyrics_with_audio,
+    is_recoverable_cuda_error,
+    load_16k_mono_wav_array,
+    transcribe_audio_auto,
+)
 
 
 def test_load_16k_mono_wav_array_bypasses_pyav_and_resamples_cleanly(tmp_path: Path) -> None:
@@ -216,3 +221,99 @@ def test_one_cell_colab_gpu_worker_notebook_integrity_and_download(tmp_path: Pat
     dl_resp = client.get("/colab_gpu_worker.ipynb")
     assert dl_resp.status_code == 200
     assert json.loads(dl_resp.text)["nbformat"] == 4
+
+
+def test_cuda12_libcublas_missing_automatically_falls_back_to_cpu_in_align_and_transcribe(
+    tmp_path: Path,
+) -> None:
+    """Verify exact Colab CUDA 13 `libcublas.so.12` / `libcudnn.so.9` errors fall back cleanly to CPU."""
+    wav_16k = tmp_path / "vocal_16k.wav"
+    wav_16k.write_bytes(_make_wav_bytes(2.5, 16000))
+
+    assert is_recoverable_cuda_error(
+        RuntimeError("Library libcublas.so.12 is not found or cannot be loaded")
+    )
+    assert is_recoverable_cuda_error(
+        RuntimeError("Library libcudnn.so.9 is not found or cannot be loaded")
+    )
+
+    loaded_devices: list[tuple[str, str]] = []
+
+    class _FakeCudaFailingThenCpuModel:
+        def __init__(self, device: str) -> None:
+            self.device = device
+
+        def align(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            if self.device == "cuda":
+                raise RuntimeError("Library libcublas.so.12 is not found or cannot be loaded")
+            return {
+                "segments": [
+                    {
+                        "text": "ตีสามแล้วยังไม่นอน",
+                        "start": 0.25,
+                        "end": 2.1,
+                        "words": [
+                            {"word": "ตีสามแล้วยังไม่นอน", "start": 0.25, "end": 2.1, "probability": 0.96}
+                        ],
+                    }
+                ]
+            }
+
+        def transcribe(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
+            if self.device == "cuda":
+                raise RuntimeError("Library libcudnn.so.9 is not found or cannot be loaded")
+            return {
+                "segments": [
+                    {
+                        "text": "จุดเขียวของเธอยังออน",
+                        "start": 0.4,
+                        "end": 2.2,
+                        "words": [
+                            {"word": "จุดเขียวของเธอยังออน", "start": 0.4, "end": 2.2, "probability": 0.94}
+                        ],
+                    }
+                ]
+            }
+
+    def _fake_loader(model_name: str, device: str, compute_type: str) -> Any:
+        loaded_devices.append((device, compute_type))
+        return _FakeCudaFailingThenCpuModel(device)
+
+    with (
+        patch("src.transcriber.detect_compute_backend", return_value=("cuda", "float16")),
+        patch("src.transcriber._load_stable_faster_whisper", side_effect=_fake_loader),
+    ):
+        segs_align, dev_align, ctype_align = align_lyrics_with_audio(
+            audio_16k_wav=wav_16k,
+            lyric_lines=["ตีสามแล้วยังไม่นอน"],
+            model_name="large-v3",
+            language="th",
+            requested_device="auto",
+        )
+        assert dev_align == "cpu"
+        assert ctype_align == "int8"
+        assert len(segs_align) == 1
+        assert segs_align[0].text == "ตีสามแล้วยังไม่นอน"
+
+        loaded_devices.clear()
+        segs_tx, dev_tx, ctype_tx = transcribe_audio_auto(
+            audio_16k_wav=wav_16k,
+            model_name="large-v3-turbo",
+            language="th",
+            requested_device="auto",
+        )
+        assert dev_tx == "cpu"
+        assert ctype_tx == "int8"
+        assert len(segs_tx) == 1
+        assert segs_tx[0].text == "จุดเขียวของเธอยังออน"
+        assert loaded_devices == [("cuda", "float16"), ("cpu", "int8")]
+
+
+def test_both_colab_notebooks_install_cuda12_cublas_and_cudnn_and_ldconfig() -> None:
+    root_dir = Path(__file__).resolve().parent.parent
+    for rel in ("colab_gpu_worker.ipynb", "web/colab/MixImage_Studio_Colab_GPU.ipynb"):
+        nb = json.loads((root_dir / rel).read_text(encoding="utf-8"))
+        full_src = "\n".join("".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code")
+        assert "nvidia-cublas-cu12" in full_src, f"{rel} missing nvidia-cublas-cu12"
+        assert "nvidia-cudnn-cu12" in full_src, f"{rel} missing nvidia-cudnn-cu12"
+        assert "ldconfig" in full_src, f"{rel} missing ldconfig registration"

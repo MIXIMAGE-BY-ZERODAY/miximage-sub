@@ -11,6 +11,77 @@ export function sanitizeMediaStem(filename: string): string {
   return cleaned || 'miximage_subtitle';
 }
 
+export interface ActiveSubtitleMediaInfo {
+  stem: string;
+  sourceName: string;
+  badgeText: string;
+}
+
+export function resolveActiveSubtitleMediaInfo(params: {
+  directMediaName?: string | null;
+  handedOffVideoName?: string | null;
+  videoName?: string | null;
+  videoAudioMode?: 'mute' | 'extract';
+  audioName?: string | null;
+  isDemoAudio?: boolean;
+}): ActiveSubtitleMediaInfo {
+  const {
+    directMediaName,
+    handedOffVideoName,
+    videoName,
+    videoAudioMode = 'mute',
+    audioName,
+    isDemoAudio = false,
+  } = params;
+
+  if (directMediaName) {
+    return {
+      stem: sanitizeMediaStem(directMediaName),
+      sourceName: directMediaName,
+      badgeText: `📁 ไฟล์ในหน้า 2: ${directMediaName}`,
+    };
+  }
+
+  if (handedOffVideoName) {
+    return {
+      stem: sanitizeMediaStem(handedOffVideoName),
+      sourceName: handedOffVideoName,
+      badgeText: `🎬 รับไฟล์ VDO จากหน้า 1: ${handedOffVideoName}`,
+    };
+  }
+
+  if (videoName && videoAudioMode === 'extract') {
+    return {
+      stem: sanitizeMediaStem(videoName),
+      sourceName: videoName,
+      badgeText: `🎬 เชื่อม VDO จากหน้า 1: ${videoName}`,
+    };
+  }
+
+  if (!isDemoAudio && audioName) {
+    const loopSuffix = videoName ? ` (ภาพลูป: ${videoName})` : '';
+    return {
+      stem: sanitizeMediaStem(audioName),
+      sourceName: audioName,
+      badgeText: `🎵 เชื่อมเพลงจากหน้า 1: ${audioName}${loopSuffix}`,
+    };
+  }
+
+  if (videoName) {
+    return {
+      stem: sanitizeMediaStem(videoName),
+      sourceName: videoName,
+      badgeText: `🎬 เชื่อม VDO จากหน้า 1: ${videoName}`,
+    };
+  }
+
+  return {
+    stem: 'miximage_mv_subtitle',
+    sourceName: audioName || 'miximage_mv_subtitle.wav',
+    badgeText: `🎵 เชื่อมเสียงจากหน้า 1: ${audioName || 'Demo Track'}`,
+  };
+}
+
 export function formatSrtTimestamp(seconds: number): string {
   const totalMs = Math.max(0, Math.round(seconds * 1000));
   const hours = Math.floor(totalMs / 3_600_000);

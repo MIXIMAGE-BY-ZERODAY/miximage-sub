@@ -34,6 +34,7 @@ export interface ServerHealthInfo {
   compute_type: string;
   gpu_name: string | null;
   vram_gb: number | null;
+  cuda12_libs_loaded?: string[];
   hardware_summary_th: string;
   ffmpeg_ready: boolean;
   supported_models: string[];

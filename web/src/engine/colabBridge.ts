@@ -18,7 +18,7 @@ export type RenderEngineMode = 'auto' | 'colab' | 'local';
 export const COLAB_GITHUB_NOTEBOOK_URL =
   'https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sub/blob/main/web/colab/MixImage_Studio_Colab_GPU.ipynb';
 
-export const COLAB_SERVER_VERSION = '2026.12.28-stream60';
+export const COLAB_SERVER_VERSION = '2026.12.29-cu12';
 
 const STORAGE_KEY_COLAB_URL = 'miximage_colab_gpu_url_v1';
 const STORAGE_KEY_ENGINE_MODE = 'miximage_render_engine_mode_v1';
@@ -138,6 +138,25 @@ export function saveRenderEngineMode(mode: RenderEngineMode): void {
     }
   } catch {
     // ignore storage errors
+  }
+}
+
+export async function shutdownColabRuntime(rawUrl: string): Promise<boolean> {
+  const baseUrl = normalizeColabUrl(rawUrl);
+  if (!baseUrl) return false;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(`${baseUrl}/shutdown`, {
+      method: 'POST',
+      mode: 'cors',
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -723,6 +742,7 @@ export function generateColabServerPython(): string {
 import math
 import os
 import queue
+import re
 import shutil
 import subprocess
 import tempfile
@@ -2375,7 +2395,10 @@ def run_render_job(job_id, work_dir, media_path, audio_path, cfg, overlay_path=N
         ]
         if subtitle_path and os.path.exists(subtitle_path) and HAS_ASS_FILTER:
             esc_sub = subtitle_path.replace("\\\\", "/").replace(":", "\\\\:")
-            ffmpeg_cmd += ["-vf", f"ass={esc_sub}"]
+            if os.path.isdir("/usr/local/share/fonts/miximage"):
+                ffmpeg_cmd += ["-vf", f"ass={esc_sub}:fontsdir=/usr/local/share/fonts/miximage"]
+            else:
+                ffmpeg_cmd += ["-vf", f"ass={esc_sub}"]
         if VIDEO_ENCODER == "h264_nvenc":
             is_hi_px = (w * h) > 1_300_000
             target_br = "5M" if is_hi_px else "3.5M"
@@ -2670,7 +2693,7 @@ def run_render_job(job_id, work_dir, media_path, audio_path, cfg, overlay_path=N
                 raw_name = os.path.basename(str(cfg.get("outputFileName") or f"miximage_{job_id}.mp4"))
                 if not raw_name.lower().endswith(".mp4"):
                     raw_name += ".mp4"
-                safe_name = "".join(ch for ch in raw_name if ch.isalnum() or ch in ("_", "-", ".")).strip(".") or f"miximage_{job_id}.mp4"
+                safe_name = re.sub(r'[<>:"/\\\\|?*\\x00-\\x1f]', "_", raw_name).strip(" .") or f"miximage_{job_id}.mp4"
                 drive_path = os.path.join(DRIVE_RENDER_DIR, safe_name)
                 shutil.copy2(out_mp4, drive_path)
                 drive_saved = True
@@ -2721,6 +2744,7 @@ def run_render_job(job_id, work_dir, media_path, audio_path, cfg, overlay_path=N
 
 
 SUBTITLE_AI_READY = False
+SHUTDOWN_REQUESTED = False
 
 
 @app.get("/health")
@@ -2742,15 +2766,22 @@ def health():
 
 @app.post("/shutdown")
 def shutdown_runtime():
-    def _unassign():
-        time.sleep(0.8)
+    global SHUTDOWN_REQUESTED
+    SHUTDOWN_REQUESTED = True
+    def _trigger_stop():
+        time.sleep(0.5)
+        # Terminate cloudflared first so Cell 1 main thread unblocks and calls runtime.unassign() cleanly
+        subprocess.run(["pkill", "-f", "cloudflared"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        time.sleep(4.0)
         try:
             from google.colab import runtime
             runtime.unassign()
         except Exception:
-            os._exit(0)
-    threading.Thread(target=_unassign, daemon=True).start()
-    return {"ok": True, "message": "Colab GPU runtime unassigning..."}
+            pass
+        time.sleep(2.0)
+        os._exit(0)
+    threading.Thread(target=_trigger_stop, daemon=True).start()
+    return {"ok": True, "message": "Colab GPU runtime shutting down and unassigning..."}
 
 
 @app.post("/render/start")
@@ -2931,6 +2962,8 @@ try:
         _dst.write_text(_src_txt, encoding="utf-8")
     if str(_SUB_WORKER_DIR) not in _sys.path:
         _sys.path.insert(0, str(_SUB_WORKER_DIR))
+    for _mod_key in [k for k in list(_sys.modules) if k == "src" or k.startswith("src.")]:
+        _sys.modules.pop(_mod_key, None)
     from src.api_server import create_subtitle_api_router as _create_subtitle_api_router
     app.include_router(_create_subtitle_api_router())
     SUBTITLE_AI_READY = True
@@ -2957,14 +2990,44 @@ export function getColabCell1LauncherLines(): string[] {
     'except Exception as e:\n',
     '    print("ℹ️ ไม่ได้เชื่อม Google Drive (ยังเรนเดอร์ VDO และซิงค์ซับ AI ส่งกลับหน้าเว็บได้ตามปกติ)")\n',
     '\n',
-    'print("📦 [1/3] กำลังติดตั้งไลบรารีเรนเดอร์ VDO 3D & AI ซิงค์ซับ (Demucs + Faster-Whisper + PyThaiNLP)...")\n',
+    'print("📦 [1/3] กำลังติดตั้งไลบรารีเรนเดอร์ VDO 3D & AI ซิงค์ซับ (Demucs + Faster-Whisper + CUDA 12 + PyThaiNLP)...")\n',
     'subprocess.run([\n',
     '    sys.executable, "-m", "pip", "install", "-q",\n',
     '    "fastapi", "uvicorn", "python-multipart", "opencv-python-headless",\n',
     '    "librosa", "scipy", "soundfile", "faster-whisper>=1.1.0",\n',
-    '    "stable-ts>=2.17.4", "demucs>=4.0.1", "pythainlp>=5.0.4",\n',
+    '    "stable-ts>=2.17.4", "nvidia-cublas-cu12", "nvidia-cudnn-cu12>=9.0.0",\n',
+    '    "demucs>=4.0.1", "pythainlp>=5.0.4",\n',
     '    "python-dotenv>=1.0.1", "pandas>=2.0.0"\n',
     '], check=True)\n',
+    '\n',
+    '# Register CUDA 12 cuBLAS & cuDNN 9 libraries in system ldconfig so CTranslate2/Faster-Whisper loads on Colab CUDA 13\n',
+    'import ctypes, site\n',
+    'from pathlib import Path as _P\n',
+    '_cu12_dirs = []\n',
+    'for _sp in [*site.getsitepackages(), site.getusersitepackages()]:\n',
+    '    _nv = _P(_sp) / "nvidia"\n',
+    '    if _nv.is_dir():\n',
+    '        for _lb in sorted(_nv.glob("*/lib")):\n',
+    '            if _lb.is_dir() and str(_lb) not in _cu12_dirs:\n',
+    '                _cu12_dirs.append(str(_lb))\n',
+    'if _cu12_dirs:\n',
+    '    _P("/etc/ld.so.conf.d/miximage-nvidia-cu12.conf").write_text("\\n".join(_cu12_dirs) + "\\n", encoding="utf-8")\n',
+    '    subprocess.run(["ldconfig"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, check=False)\n',
+    '    os.environ["LD_LIBRARY_PATH"] = ":".join([*_cu12_dirs, os.environ.get("LD_LIBRARY_PATH", "")]).strip(":")\n',
+    '_CU12_PRELOADED = []\n',
+    'for _lib_name in ("libcublasLt.so.12", "libcublas.so.12", "libcudnn.so.9"):\n',
+    '    try:\n',
+    '        _CU12_PRELOADED.append(ctypes.CDLL(_lib_name))\n',
+    '    except OSError:\n',
+    '        for _d in _cu12_dirs:\n',
+    '            _cand = _P(_d) / _lib_name\n',
+    '            if _cand.is_file():\n',
+    '                try:\n',
+    '                    _CU12_PRELOADED.append(ctypes.CDLL(str(_cand)))\n',
+    '                    break\n',
+    '                except OSError:\n',
+    '                    pass\n',
+    'print(f"⚡ CUDA 12 cuBLAS/cuDNN สำหรับ Faster-Whisper: {\'✅ พร้อมใช้งานบน GPU\' if len(_CU12_PRELOADED) >= 2 else \'🟡 Fallback Mode\'}")\n',
     '\n',
     'print("🔤 [2/3] กำลังเตรียมฟอนต์ภาษาไทย (Noto Sans Thai / Prompt / Kanit) และ Cloudflare Tunnel...")\n',
     'if shutil.which("apt-get"):\n',
@@ -3107,6 +3170,14 @@ export function getColabCell1LauncherLines(): string[] {
     '                _print_ready_banner(tunnel_url, dns_ok)\n',
     '\n',
     '        rc = tunnel_proc.wait()\n',
+    '        if getattr(srv, "SHUTDOWN_REQUESTED", False):\n',
+    '            print("\\n🛑 ได้รับคำสั่งปิดเครื่องจากหน้าเว็บ — กำลังคืนทรัพยากร Colab GPU (runtime.unassign)...", flush=True)\n',
+    '            try:\n',
+    '                from google.colab import runtime\n',
+    '                runtime.unassign()\n',
+    '            except Exception:\n',
+    '                pass\n',
+    '            break\n',
     '        print(f"⚠️ Cloudflare Tunnel หยุดทำงาน (exit={rc}) — กำลังเชื่อมต่อใหม่ใน 3 วินาที...", flush=True)\n',
     '        if tail_logs:\n',
     '            print("   [log ล่าสุด]: " + " | ".join(tail_logs[-3:]), flush=True)\n',

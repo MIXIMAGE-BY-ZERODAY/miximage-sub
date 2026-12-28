@@ -104,10 +104,12 @@ if not CLOUDFLARED_BIN.exists():
     )
     CLOUDFLARED_BIN.chmod(0o755)
 
-# 3. Install Python dependencies
+# 3. Install Python dependencies (including CUDA 12 cuBLAS + cuDNN 9 required by CTranslate2 on Colab CUDA 13)
 PIP_PACKAGES = [
     "faster-whisper>=1.1.0",
     "stable-ts>=2.17.4",
+    "nvidia-cublas-cu12",
+    "nvidia-cudnn-cu12>=9.0.0",
     "demucs>=4.0.1",
     "soundfile>=0.12.1",
     "pythainlp>=5.0.4",
@@ -117,8 +119,22 @@ PIP_PACKAGES = [
     "python-dotenv>=1.0.1",
     "pandas>=2.0.0",
 ]
-print("📦 กำลังติดตั้งไลบรารี AI (Demucs + Faster-Whisper + Stable-TS + PyThaiNLP)...")
+print("📦 กำลังติดตั้งไลบรารี AI (Demucs + Faster-Whisper + CUDA 12 cuBLAS/cuDNN + PyThaiNLP)...")
 subprocess.run([sys.executable, "-m", "pip", "install", "-q", *PIP_PACKAGES], check=True)
+
+# Register installed nvidia/*/lib (libcublas.so.12, libcudnn.so.9) into system ldconfig cache
+import site as _site
+_nv_dirs = []
+for _sp in [*_site.getsitepackages(), _site.getusersitepackages()]:
+    _nv_base = Path(_sp) / "nvidia"
+    if _nv_base.is_dir():
+        for _lb in sorted(_nv_base.glob("*/lib")):
+            if _lb.is_dir() and str(_lb) not in _nv_dirs:
+                _nv_dirs.append(str(_lb))
+if _nv_dirs:
+    Path("/etc/ld.so.conf.d/miximage-nvidia-cu12.conf").write_text("\\n".join(_nv_dirs) + "\\n", encoding="utf-8")
+    subprocess.run(["ldconfig"], check=False)
+    os.environ["LD_LIBRARY_PATH"] = ":".join([*_nv_dirs, os.environ.get("LD_LIBRARY_PATH", "")]).strip(":")
 
 # 4. Unpack embedded verified backend source code
 WORKER_DIR = Path("/content/mv_subtitle_worker")

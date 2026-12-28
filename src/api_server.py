@@ -41,6 +41,7 @@ from src.config import (
 from src.lyrics_parser import clean_lyrics_detailed
 from src.models import LyricsCleanOptions, PipelineResult, ProcessingOptions
 from src.pipeline import SubtitlePipeline
+from src.transcriber import preload_cuda12_libraries
 
 logger = logging.getLogger(__name__)
 
@@ -166,15 +167,18 @@ def create_subtitle_api_router(
         with jobs_lock:
             active_count = sum(1 for j in jobs.values() if j.status in {"queued", "running"})
 
+        cuda12_libs = preload_cuda12_libraries() if device == "cuda" else []
+
         return {
             "status": "ok",
             "service": "mv-subtitle-studio",
-            "version": "1.2.0",
+            "version": "1.3.0",
             "runtime": "colab" if _is_colab_environment() else "local",
             "device": device,
             "compute_type": compute_type,
             "gpu_name": gpu_name,
             "vram_gb": vram_gb,
+            "cuda12_libs_loaded": cuda12_libs,
             "hardware_summary_th": get_hardware_summary(default_device),
             "ffmpeg_ready": ffmpeg_ok,
             "supported_models": list(SUPPORTED_MODELS),

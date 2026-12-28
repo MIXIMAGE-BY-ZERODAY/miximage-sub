@@ -21,6 +21,7 @@ from src.config import (
     AppConfig,
     SubtitleStudioError,
     TranscriptionError,
+    is_cuda_available,
     release_gpu_memory,
 )
 from src.lyrics_parser import (
@@ -282,6 +283,12 @@ class SubtitlePipeline:
 
                 cue_warnings = validate_cues(cues, allow_empty=False, strict_indices=True)
                 warnings.extend(cue_warnings)
+
+                if opts.device != "cpu" and device_used == "cpu" and is_cuda_available():
+                    warnings.append(
+                        "ซิงค์ซับสำเร็จด้วยโหมดสำรอง CPU (int8) อัตโนมัติ "
+                        "(เนื่องจากสภาพแวดล้อม GPU ขาดไลบรารี CUDA 12 บางตัว)"
+                    )
 
                 _notify(
                     progress_callback,

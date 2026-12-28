@@ -1578,6 +1578,7 @@ function StudioWorkspace() {
                 <SubtitleStudioRail
                   audioName={audioName}
                   videoName={videoName}
+                  videoAudioMode={videoAudioMode}
                   handedOffVideoName={handedOffVideoName}
                   isDemoAudio={isDemoAudio}
                   sourceAudioFile={sourceAudioFile}
