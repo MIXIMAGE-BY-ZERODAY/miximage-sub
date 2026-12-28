@@ -15,12 +15,12 @@ export function normalizeEndpointUrl(rawUrl: string): string {
   const raw = (rawUrl || '').trim();
   if (!raw) return '';
 
-  // If user pasted an entire console line containing a trycloudflare URL, extract just the URL
-  const cfMatch = raw.match(/https?:\/\/[a-zA-Z0-9-]+\.trycloudflare\.com/i);
+  // If user pasted an entire console line containing a trycloudflare or lhr.life URL, extract just the URL
+  const cfMatch = raw.match(/https?:\/\/[a-zA-Z0-9-]+\.(?:trycloudflare\.com|lhr\.life)/i);
   if (cfMatch) {
     return cfMatch[0].toLowerCase();
   }
-  const bareCfMatch = raw.match(/[a-zA-Z0-9-]+\.trycloudflare\.com/i);
+  const bareCfMatch = raw.match(/[a-zA-Z0-9-]+\.(?:trycloudflare\.com|lhr\.life)/i);
   if (bareCfMatch && !/^https?:\/\//i.test(raw)) {
     return `https://${bareCfMatch[0].toLowerCase()}`;
   }
