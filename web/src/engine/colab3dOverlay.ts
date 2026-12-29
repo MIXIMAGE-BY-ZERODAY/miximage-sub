@@ -1,5 +1,5 @@
 export const COLAB_3D_OVERLAY_NOTEBOOK_URL =
-  'https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sync-studio/blob/main/colab/MixImage_3D_Overlay_Generator.ipynb';
+  'https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sub/blob/main/web/colab/MixImage_3D_Overlay_Generator.ipynb';
 
 export interface Overlay3dStyleSpec {
   key: string;
@@ -722,7 +722,7 @@ export function generate3dOverlayNotebookJson(): string {
           '1. ไปที่ **Runtime → Change runtime type → L4 GPU**\n',
           '2. กด **▶ Run** เซลล์ที่ 1 เพื่อเชื่อม Google Drive (`MyDrive/MixImage_3D_Overlays/`)\n',
           '3. กด **▶ Run** เซลล์ที่ 2 (เปิด `BATCH_ALL_6_STYLES` ไว้ให้แล้ว — เจนรวดเดียวครบ 6 แบบสุดเนียน!)\n',
-          '4. กลับไปที่ [MixImage Studio](https://mixmv.miximage.shop/) → แท็บ **Google Drive** → กด **✦ ใช้เป็น 3D Overlay** *(ปิดคลื่นเสียงในเว็บได้ถ้าอยากเน้นแสง 3D ล้วนๆ!)*\n',
+          '4. กลับไปที่ [MixImage Studio](https://mixsub.miximage.shop/) → แท็บ **Google Drive** → กด **✦ ใช้เป็น 3D Overlay** *(ปิดคลื่นเสียงในเว็บได้ถ้าอยากเน้นแสง 3D ล้วนๆ!)*\n',
         ],
       },
       {

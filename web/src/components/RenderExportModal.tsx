@@ -220,7 +220,7 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
       }
       setIsCheckingColab(true);
       try {
-        const res = await checkColabHealth(saved, 5000);
+        const res = await checkColabHealth(saved, 9000);
         setColabHealth(res);
       } finally {
         setIsCheckingColab(false);
@@ -266,11 +266,15 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
     setRenderFps(fps);
     setFallbackNotice(null);
 
+    const savedMode = getSavedRenderEngineMode();
     const savedUrl = getSavedColabUrl();
-    if (savedUrl && engineMode !== 'local') {
+    setEngineMode(savedMode);
+    setColabUrl(savedUrl);
+
+    if (savedUrl && savedMode !== 'local') {
       let cancelled = false;
       setIsCheckingColab(true);
-      checkColabHealth(savedUrl, 4500)
+      checkColabHealth(savedUrl, 9000)
         .then((res) => {
           if (!cancelled) setColabHealth(res);
         })
@@ -281,7 +285,8 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
         cancelled = true;
       };
     }
-  }, [isOpen, trimInfo.effectiveDuration, fps, engineMode]);
+    setColabHealth(null);
+  }, [isOpen, trimInfo.effectiveDuration, fps]);
 
   if (!isOpen) return null;
 
@@ -294,8 +299,7 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
     abortControllerRef.current?.abort();
   };
 
-  const handleClose = () => {
-    if (status === 'rendering' || isSavingToDrive) return;
+  const resetModalState = () => {
     if (videoUrl) {
       URL.revokeObjectURL(videoUrl);
       setVideoUrl(null);
@@ -312,6 +316,11 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
     setDriveSavedName(null);
     setDriveSaveError(null);
     setOverwriteCandidate(null);
+  };
+
+  const handleClose = () => {
+    if (status === 'rendering' || isSavingToDrive) return;
+    resetModalState();
     onClose();
   };
 
@@ -1579,7 +1588,10 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
               {onContinueToSubtitles && (
                 <button
                   type="button"
-                  onClick={() => onContinueToSubtitles(null)}
+                  onClick={() => {
+                    resetModalState();
+                    onContinueToSubtitles(null);
+                  }}
                   className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl metal-btn-3d border-2 border-slate-900 text-sm font-bold transition-all"
                 >
                   <Subtitles className="w-4 h-4" aria-hidden="true" />
@@ -1608,6 +1620,7 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
                             type: videoFormat.mimeType,
                           })
                         : null;
+                    resetModalState();
                     onContinueToSubtitles(file);
                   }}
                   className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl metal-btn-active text-sm font-bold transition-all shadow-md"

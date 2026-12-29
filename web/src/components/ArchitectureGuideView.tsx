@@ -151,7 +151,7 @@ export const ArchitectureGuideView: React.FC<ArchitectureGuideViewProps> = ({
             แบบ Additive Blending 2 ชั้นเพื่อให้เกิดแสงฟุ้งเรืองแสงระดับสตูดิโอ
           </p>
           <p className="text-xs text-engraved-sub font-medium">
-            เลือกได้ 20 สไตล์ (รวมคลื่น DJ เคลื่อนไหวนุ่มลื่น 5 แบบ) และ 14 โทนสี (หลัก + ทูโทน + ไล่เฉด)
+            เลือกได้ 32 สไตล์ (รวมคลื่น DJ เคลื่อนไหวนุ่มลื่น 5 แบบ, Silky Flow 6 แบบ และคลื่น 3D GPU 6 แบบ) และ 14 โทนสี (หลัก + ทูโทน + ไล่เฉด)
           </p>
         </article>
       </div>

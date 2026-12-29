@@ -1024,7 +1024,7 @@ function StudioWorkspace() {
     setImageSrc(url);
   }, [loadedVideo]);
 
-  const handleUploadVideo = useCallback(async (file: File) => {
+  const handleUploadVideo = useCallback(async (file: File, skipAudioReset = false) => {
     setVideoAudioError(null);
     setAudioError(null);
 
@@ -1051,7 +1051,7 @@ function StudioWorkspace() {
       setFitMode('cover');
 
       // If previous video was supplying extracted audio, restore separate track or stay muted on new video
-      if (videoAudioMode === 'extract') {
+      if (!skipAudioReset && videoAudioMode === 'extract') {
         if (savedSeparateAudioRef.current) {
           const prev = savedSeparateAudioRef.current;
           savedSeparateAudioRef.current = null;
@@ -1392,7 +1392,7 @@ function StudioWorkspace() {
       setIsRenderModalOpen(false);
       if (renderedFile) {
         setHandedOffVideoName(renderedFile.name);
-        await handleUploadVideo(renderedFile);
+        await handleUploadVideo(renderedFile, true);
         await extractAudioFromVideoFile(renderedFile, false);
         setVideoLoopMode('repeat');
         setVideoSpeed(1.0);
@@ -1592,7 +1592,7 @@ function StudioWorkspace() {
                   onSeek={handleSeek}
                   onUploadDirectVideo={async (file) => {
                     setHandedOffVideoName(file.name);
-                    await handleUploadVideo(file);
+                    await handleUploadVideo(file, true);
                     await extractAudioFromVideoFile(file, false);
                   }}
                   onUploadDirectAudio={handleUploadAudio}

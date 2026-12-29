@@ -99,8 +99,10 @@ test('generate3dOverlayNotebookJson produces valid nbformat 4 matching disk copy
   assert.ok(combined.includes('waveform_6_styles'));
   assert.ok(combined.includes('WAVE_STYLE_KEYS'));
   assert.ok(
-    COLAB_3D_OVERLAY_NOTEBOOK_URL.includes('colab/MixImage_3D_Overlay_Generator.ipynb')
+    COLAB_3D_OVERLAY_NOTEBOOK_URL.includes('MIXIMAGE-BY-ZERODAY/miximage-sub/blob/main/web/colab/MixImage_3D_Overlay_Generator.ipynb')
   );
+  assert.ok(!combined.includes('mixmv.miximage.shop'), 'Notebook must not reference deleted mixmv domain');
+  assert.ok(combined.includes('mixsub.miximage.shop'));
 
   const diskPath = path.resolve(process.cwd(), 'colab/MixImage_3D_Overlay_Generator.ipynb');
   assert.ok(fs.existsSync(diskPath), 'colab/MixImage_3D_Overlay_Generator.ipynb should exist');

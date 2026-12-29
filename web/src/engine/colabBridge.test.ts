@@ -116,10 +116,18 @@ test('generateColabNotebookJson produces valid nbformat 4 notebook matching disk
   assert.ok(combinedSource.includes('MixImage_3D_Renders'));
   assert.ok(combinedSource.includes('MixImage_3D_Overlays'));
   assert.ok(combinedSource.includes('h264_nvenc'));
+  assert.ok(COLAB_GITHUB_NOTEBOOK_URL.includes('MIXIMAGE-BY-ZERODAY/miximage-sub'));
   assert.ok(COLAB_GITHUB_NOTEBOOK_URL.includes('colab/MixImage_Studio_Colab_GPU.ipynb'));
+  assert.ok(!combinedSource.includes('mixmv.miximage.shop'), 'Notebook must not reference deleted mixmv domain');
+  assert.ok(combinedSource.includes('mixsub.miximage.shop'));
 
   const diskPath = path.resolve(process.cwd(), 'colab/MixImage_Studio_Colab_GPU.ipynb');
   assert.ok(fs.existsSync(diskPath), 'colab/MixImage_Studio_Colab_GPU.ipynb should exist on disk');
   const diskRaw = fs.readFileSync(diskPath, 'utf8');
   assert.equal(diskRaw.replace(/\r\n/g, '\n'), nbJson.replace(/\r\n/g, '\n'));
+
+  const publicPath = path.resolve(process.cwd(), 'public/MixImage_Studio_Colab_GPU.ipynb');
+  assert.ok(fs.existsSync(publicPath), 'public/MixImage_Studio_Colab_GPU.ipynb should exist on disk');
+  const publicRaw = fs.readFileSync(publicPath, 'utf8');
+  assert.equal(publicRaw.replace(/\r\n/g, '\n'), nbJson.replace(/\r\n/g, '\n'));
 });

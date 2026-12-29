@@ -15,7 +15,7 @@ import { SUBTITLE_BACKEND_BUNDLE_B64 } from '../subtitleStudio/embeddedBackendBu
 
 export type RenderEngineMode = 'auto' | 'colab' | 'local';
 
-export const COLAB_SERVER_VERSION = '2026.12.29-cu12';
+export const COLAB_SERVER_VERSION = '2026.12.30-mixsub';
 
 export const COLAB_GITHUB_NOTEBOOK_URL =
   `https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sub/blob/v${COLAB_SERVER_VERSION}/web/colab/MixImage_Studio_Colab_GPU.ipynb`;
@@ -3254,7 +3254,7 @@ export function generateColabNotebookJson(): string {
           '# MixImage Studio — Unified Colab 3D GPU Suite (โหมด 1 + 2 ในโน้ตบุ๊กเดียว)\n',
           '\n',
           '1. เลือกเมนู **Runtime → Change runtime type → L4 GPU** *(แนะนำสุด: มีชิป `h264_nvenc` เร็วมากและใช้โควตาน้อยกว่า A100)*\n',
-          '2. **โหมด 1 (เรนเดอร์ MV คลื่น 3D ซิงก์เพลงใหม่ 100%):** กด **▶ Run** เซลล์ที่ 1 เพื่อเชื่อม Google Drive + เปิดเซิร์ฟเวอร์ แล้ววางลิงก์ `https://....trycloudflare.com` ในหน้า **ส่งออกวิดีโอ .MP4** ของ [MixImage Studio](https://mixmv.miximage.shop/) — เลือก **เซฟตรงลง `MyDrive/MixImage_3D_Renders/`** ได้เลยไม่ต้องโหลดไฟล์ใหญ่ผ่าน Tunnel!\n',
+          '2. **โหมด 1 (เรนเดอร์ MV คลื่น 3D ซิงก์เพลงใหม่ 100%):** กด **▶ Run** เซลล์ที่ 1 เพื่อเชื่อม Google Drive + เปิดเซิร์ฟเวอร์ แล้ววางลิงก์ `https://....trycloudflare.com` ในหน้า **ส่งออกวิดีโอ .MP4** ของ [MixImage Studio](https://mixsub.miximage.shop/) — เลือก **เซฟตรงลง `MyDrive/MixImage_3D_Renders/`** ได้เลยไม่ต้องโหลดไฟล์ใหญ่ผ่าน Tunnel!\n',
           '3. **โหมด 2 (เจนคลัง 3D Overlay Loop เก็บใน Drive ใช้ซ้ำทุกเพลง):** กด **▶ Run** เซลล์ที่ 2 ด้านล่างได้ทันทีเพื่อสร้างลูป 60fps ไร้รอยต่อเก็บไว้ที่ `MyDrive/MixImage_3D_Overlays/`\n',
         ],
       },

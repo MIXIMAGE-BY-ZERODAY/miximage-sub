@@ -195,6 +195,19 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
   // Optional override media file uploaded directly on Page 2
   const [directMediaFile, setDirectMediaFile] = useState<File | null>(null);
 
+  // Clear stale directMediaFile if Page 1 / Render handoff replaces the active audio/video source
+  useEffect(() => {
+    if (directMediaFile && sourceAudioFile && sourceAudioFile !== directMediaFile) {
+      setDirectMediaFile(null);
+    }
+  }, [directMediaFile, sourceAudioFile]);
+
+  useEffect(() => {
+    if (directMediaFile && handedOffVideoName && handedOffVideoName !== directMediaFile.name) {
+      setDirectMediaFile(null);
+    }
+  }, [directMediaFile, handedOffVideoName]);
+
   const directMediaInputRef = useRef<HTMLInputElement | null>(null);
   const txtLyricsInputRef = useRef<HTMLInputElement | null>(null);
   const subPrimaryInputRef = useRef<HTMLInputElement | null>(null);
@@ -1279,9 +1292,12 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
                           step="0.05"
                           min="0"
                           value={cue.startSec}
-                          onChange={(e) =>
-                            updateSingleCue(idx, { startSec: Number(e.target.value) })
-                          }
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (Number.isFinite(val) && val >= 0) {
+                              updateSingleCue(idx, { startSec: val });
+                            }
+                          }}
                           className="w-16 px-1.5 py-0.5 rounded bg-white/85 border border-slate-500/40 text-right font-semibold"
                         />
                         <span>→</span>
@@ -1290,9 +1306,12 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
                           step="0.05"
                           min="0"
                           value={cue.endSec}
-                          onChange={(e) =>
-                            updateSingleCue(idx, { endSec: Number(e.target.value) })
-                          }
+                          onChange={(e) => {
+                            const val = parseFloat(e.target.value);
+                            if (Number.isFinite(val) && val >= 0) {
+                              updateSingleCue(idx, { endSec: val });
+                            }
+                          }}
                           className="w-16 px-1.5 py-0.5 rounded bg-white/85 border border-slate-500/40 text-right font-semibold"
                         />
                         <span className="text-[10px] text-engraved-sub">
@@ -1635,10 +1654,16 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
         {primarySubCues.length > 0 && subTab !== 'cue_editor' && (
           <button
             type="button"
+            disabled={cueIssues.length > 0}
+            title={
+              cueIssues.length > 0
+                ? `กรุณาแก้ไขเวลาซับที่ซ้อนทับก่อนส่งออก: ${cueIssues[0]}`
+                : 'ดาวน์โหลดไฟล์ .SRT'
+            }
             onClick={() =>
               downloadTextAsFile(srtCode, `${activeMediaStem}.srt`, 'application/x-subrip')
             }
-            className="px-2.5 py-1 rounded-lg metal-btn-3d font-bold shrink-0"
+            className="px-2.5 py-1 rounded-lg metal-btn-3d font-bold shrink-0 disabled:opacity-45"
           >
             ⬇️ .SRT
           </button>

@@ -234,6 +234,12 @@ export function buildAudioPayloadForSubtitleSync(params: {
     } else {
       outChannels = 1;
       step = srcSr >= 32000 ? 2 : 1; // 24kHz or 16kHz mono
+      while (
+        44 + Math.floor(rawFrameCount / step) * outChannels * 2 > MAX_TUNNEL_SAFE_BYTES &&
+        srcSr / (step + 1) >= 8000
+      ) {
+        step += 1;
+      }
     }
   }
 
