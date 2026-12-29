@@ -1185,7 +1185,7 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
                     <input
                       type="url"
                       aria-label="ลิงก์ Colab GPU Server"
-                      placeholder="วางลิงก์ https://xxxx.trycloudflare.com จาก Colab"
+                      placeholder="วางลิงก์ https://xxxx.trycloudflare.com หรือ .lhr.life จาก Colab"
                       value={colabUrl}
                       onChange={(e) => {
                         setColabUrl(e.target.value);
@@ -1197,7 +1197,12 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
                       }}
                       onPaste={(e) => {
                         const pasted = e.clipboardData.getData('text');
-                        if (pasted && (pasted.includes('trycloudflare.com') || pasted.includes('http'))) {
+                        if (
+                          pasted &&
+                          (pasted.includes('trycloudflare.com') ||
+                            pasted.includes('lhr.life') ||
+                            pasted.includes('http'))
+                        ) {
                           e.preventDefault();
                           const saved = saveColabUrl(pasted);
                           setColabUrl(saved);

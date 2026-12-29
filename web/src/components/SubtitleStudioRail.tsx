@@ -687,7 +687,7 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
                 <div className="flex items-center gap-1.5">
                   <input
                     type="url"
-                    placeholder="วางลิงก์ https://xxxx.trycloudflare.com จาก Colab"
+                    placeholder="วางลิงก์ https://xxxx.trycloudflare.com หรือ .lhr.life จาก Colab"
                     value={colabUrl}
                     onChange={(e) => {
                       setColabUrl(e.target.value);
@@ -704,7 +704,12 @@ export const SubtitleStudioRail: React.FC<SubtitleStudioRailProps> = ({
                     }}
                     onPaste={(e) => {
                       const pasted = e.clipboardData.getData('text');
-                      if (pasted && (pasted.includes('trycloudflare.com') || pasted.includes('http'))) {
+                      if (
+                        pasted &&
+                        (pasted.includes('trycloudflare.com') ||
+                          pasted.includes('lhr.life') ||
+                          pasted.includes('http'))
+                      ) {
                         e.preventDefault();
                         const saved = saveColabUrl(pasted);
                         setColabUrl(saved);

@@ -28,6 +28,9 @@ test('normalizeEndpointUrl and normalizeColabUrl extract trycloudflare URLs from
     normalizeColabUrl(noisy),
     'https://nhs-audit-films-improving.trycloudflare.com'
   );
+  const noisyLhr = '   https://abc123def456.lhr.life/  \n';
+  assert.equal(normalizeEndpointUrl(noisyLhr), 'https://abc123def456.lhr.life');
+  assert.equal(normalizeColabUrl(noisyLhr), 'https://abc123def456.lhr.life');
   assert.equal(normalizeEndpointUrl('127.0.0.1:8000/'), 'http://127.0.0.1:8000');
 });
 
@@ -111,6 +114,9 @@ test('getColabCell1LauncherPython contains pure Python with dual /health and /ap
   assert.ok(py.includes('/health'));
   assert.ok(py.includes('/api/health'));
   assert.ok(py.includes('trycloudflare.com'));
+  assert.ok(py.includes('nokey@localhost.run'));
+  assert.ok(py.includes('_startup_watchdog'));
+  assert.ok(py.includes('lhr\\.life'));
   assert.ok(py.includes('nvidia-cublas-cu12'));
   assert.ok(py.includes('nvidia-cudnn-cu12'));
   assert.ok(py.includes('ldconfig'));
