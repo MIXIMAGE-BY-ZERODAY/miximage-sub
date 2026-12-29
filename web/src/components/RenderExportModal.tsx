@@ -9,6 +9,7 @@ import {
   ExternalLink,
   Film,
   HardDrive,
+  Power,
   RefreshCw,
   Subtitles,
   X,
@@ -28,6 +29,7 @@ import {
   renderVideoOnColab,
   saveColabUrl,
   saveRenderEngineMode,
+  shutdownColabRuntime,
 } from '../engine/colabBridge';
 import {
   DriveFileItem,
@@ -1207,6 +1209,21 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
                       />
                       <span>ทดสอบ</span>
                     </button>
+                    {colabHealth?.ok && (
+                      <button
+                        type="button"
+                        title="สั่งปิดและคืนโควตา Google Colab GPU ทันที"
+                        onClick={async () => {
+                          await shutdownColabRuntime(colabUrl);
+                          setColabHealth(null);
+                          setFallbackNotice('ส่งคำสั่งปิดเครื่องและคืนโควตา Colab GPU เรียบร้อยแล้ว');
+                        }}
+                        className="px-2 py-1.5 rounded-xl metal-btn-3d text-[11px] font-bold text-rose-900 shrink-0 inline-flex items-center gap-1"
+                      >
+                        <Power className="w-3 h-3" aria-hidden="true" />
+                        <span>ปิด Colab</span>
+                      </button>
+                    )}
                   </div>
 
                   {colabHealth && !colabHealth.ok && (
@@ -1220,7 +1237,7 @@ export const RenderExportModal = React.memo<RenderExportModalProps>(({
 
                   {colabHealth?.ok && colabHealth.isOutdated && (
                     <div className="p-2.5 rounded-xl bg-amber-200/85 border border-amber-700/50 text-[11px] text-amber-950 font-semibold leading-relaxed">
-                      ⚠️ เซิร์ฟเวอร์ Colab ที่เชื่อมอยู่ยังเป็น<strong>เวอร์ชันเก่า</strong> (ยังไม่มีตัวแก้วิดีโอลูปโดนเร่งความเร็ว!) — กรุณา<strong>ปิดแท็บ Colab เก่า</strong> แล้วกดปุ่ม &ldquo;เปิด Google Colab GPU (1 คลิก)&rdquo; ด้านล่างใหม่ จากนั้นกดรันเซลล์ที่ 1 เพื่อรับลิงก์ใหม่ครับ
+                      ⚠️ แท็บ Colab ที่เปิดอยู่ยังเป็น<strong>เวอร์ชันเก่าที่ค้างในแคชเบราว์เซอร์</strong> — สำหรับ<strong>เรนเดอร์วิดีโอหน้า 1 กดเริ่มเรนเดอร์ใช้งานได้ทันทีตามปกติครับ</strong> (แต่หากจะซิงค์ซับ AI หน้า 2 บน GPU แนะนำปิด Colab เก่าแล้วกดปุ่ม &ldquo;เปิด Google Colab GPU (1 คลิก)&rdquo; ด้านล่างเพื่อโหลดโน้ตบุ๊กตัวใหม่ที่ไม่ติดแคชครับ)
                     </div>
                   )}
 

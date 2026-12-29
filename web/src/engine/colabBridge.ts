@@ -15,10 +15,10 @@ import { SUBTITLE_BACKEND_BUNDLE_B64 } from '../subtitleStudio/embeddedBackendBu
 
 export type RenderEngineMode = 'auto' | 'colab' | 'local';
 
-export const COLAB_GITHUB_NOTEBOOK_URL =
-  'https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sub/blob/main/web/colab/MixImage_Studio_Colab_GPU.ipynb';
-
 export const COLAB_SERVER_VERSION = '2026.12.29-cu12';
+
+export const COLAB_GITHUB_NOTEBOOK_URL =
+  `https://colab.research.google.com/github/MIXIMAGE-BY-ZERODAY/miximage-sub/blob/v${COLAB_SERVER_VERSION}/web/colab/MixImage_Studio_Colab_GPU.ipynb`;
 
 const STORAGE_KEY_COLAB_URL = 'miximage_colab_gpu_url_v1';
 const STORAGE_KEY_ENGINE_MODE = 'miximage_render_engine_mode_v1';
